@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vitest/config';
+import { pwa } from './build/pwa.ts';
 
 /**
  * cubejs is CoffeeScript output wrapped in `(function(){ ... }).call(this)`. Inside an ES module
@@ -19,7 +20,7 @@ export default defineConfig({
   root: 'demo',
   // Relative base so the build works under https://<user>.github.io/<repo>/
   base: './',
-  plugins: [cubejsThisFix()],
+  plugins: [cubejsThisFix(), pwa()],
   build: {
     outDir: '../dist',
     emptyOutDir: true,

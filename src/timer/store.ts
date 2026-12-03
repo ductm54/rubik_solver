@@ -10,14 +10,19 @@ export interface SolveStore {
   list(): Promise<Solve[]>;
   put(s: Solve): Promise<void>;
   putMany(s: Solve[]): Promise<void>;
+  /** Removes the solve and its video. */
   remove(id: string): Promise<void>;
   clear(): Promise<void>;
+  /** The video of a solve, kept apart from the record so the list stays small. */
+  putVideo(id: string, clip: Blob): Promise<void>;
+  getVideo(id: string): Promise<Blob | undefined>;
   readonly persistent: boolean;
 }
 
 export class MemoryStore implements SolveStore {
   readonly persistent = false;
   private m = new Map<string, Solve>();
+  private videos = new Map<string, Blob>();
   async list() {
     return [...this.m.values()].sort((a, b) => a.date - b.date);
   }
@@ -29,14 +34,23 @@ export class MemoryStore implements SolveStore {
   }
   async remove(id: string) {
     this.m.delete(id);
+    this.videos.delete(id);
   }
   async clear() {
     this.m.clear();
+    this.videos.clear();
+  }
+  async putVideo(id: string, clip: Blob) {
+    this.videos.set(id, clip);
+  }
+  async getVideo(id: string) {
+    return this.videos.get(id);
   }
 }
 
 const DB = 'rubik-solver';
 const STORE = 'solves';
+const VIDEOS = 'videos';
 
 export class IdbStore implements SolveStore {
   readonly persistent = true;
@@ -44,10 +58,11 @@ export class IdbStore implements SolveStore {
 
   static async open(): Promise<IdbStore> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(DB, 1);
+      const req = indexedDB.open(DB, 2);
       req.onupgradeneeded = () => {
-        const store = req.result.createObjectStore(STORE, { keyPath: 'id' });
-        store.createIndex('date', 'date');
+        const d = req.result;
+        if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' }).createIndex('date', 'date');
+        if (!d.objectStoreNames.contains(VIDEOS)) d.createObjectStore(VIDEOS); // key: the solve's id
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -55,10 +70,10 @@ export class IdbStore implements SolveStore {
     return new IdbStore(db);
   }
 
-  private tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  private tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void, store = STORE): Promise<T | undefined> {
     return new Promise((resolve, reject) => {
-      const t = this.db.transaction(STORE, mode);
-      const req = fn(t.objectStore(STORE));
+      const t = this.db.transaction(store, mode);
+      const req = fn(t.objectStore(store));
       t.oncomplete = () => resolve(req ? req.result : undefined);
       t.onerror = () => reject(t.error);
       t.onabort = () => reject(t.error);
@@ -79,9 +94,17 @@ export class IdbStore implements SolveStore {
   }
   async remove(id: string) {
     await this.tx('readwrite', (st) => st.delete(id));
+    await this.tx('readwrite', (st) => st.delete(id), VIDEOS);
   }
   async clear() {
     await this.tx('readwrite', (st) => st.clear());
+    await this.tx('readwrite', (st) => st.clear(), VIDEOS);
+  }
+  async putVideo(id: string, clip: Blob) {
+    await this.tx('readwrite', (st) => st.put(clip, id), VIDEOS);
+  }
+  async getVideo(id: string) {
+    return await this.tx<Blob | undefined>('readonly', (st) => st.get(id), VIDEOS);
   }
 }
 

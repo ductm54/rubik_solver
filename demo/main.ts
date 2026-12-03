@@ -4,6 +4,7 @@ import { t } from '../src/i18n';
 import { type CubeState, applyMoves, randomMoves, solvedState } from '../src/core/cube';
 import { validate } from '../src/core/validate';
 import type { ReadCubeResult } from '../src/scan/readCube';
+import { setFlow } from './flow';
 import { createNet, decodeCube, encodeCube, renderNetView } from './net';
 
 let solverReady = false;
@@ -170,6 +171,7 @@ worker.onmessage = (e) => {
   const btnLearn = $<HTMLAnchorElement>('btn-solve');
   btnLearn.href = `#solve&scramble=${encodeURIComponent(d.scramble)}`;
   btnLearn.classList.toggle('hidden', !d.scramble);
+  setFlow(d.scramble, source);
 };
 
 worker.onerror = () => {

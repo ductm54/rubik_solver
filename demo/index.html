@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Rubik Solver</title>
+    <meta name="theme-color" content="#1b1b1f" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -16,9 +20,9 @@
         <nav class="tabs" aria-label="Sections">
           <a href="#cube" data-route="cube" data-i18n="nav.cube">Cube</a>
           <a href="#solve" data-route="solve" data-i18n="nav.solve">Solve</a>
+          <a href="#timer" data-route="timer" data-i18n="nav.timer">Timer</a>
           <a href="#learn" data-route="learn" data-i18n="nav.learn">Learn</a>
           <a href="#algs" data-route="algs" data-i18n="nav.algs">Algorithms</a>
-          <a href="#timer" data-route="timer" data-i18n="nav.timer">Timer</a>
         </nav>
         <div class="lang-slot"></div>
         <button id="tour-btn" class="lp-btn tour-btn" type="button" title="Take the tour" data-i18n-title="tour.replayTitle" aria-label="Take the tour" data-i18n-aria-label="tour.replayTitle">
@@ -26,6 +30,12 @@
           <span class="lp-hide-sm" data-i18n="tour.replay">Tour</span>
         </button>
       </header>
+
+      <nav id="flow" class="flow" aria-label="Scan, solve, record" data-i18n-aria-label="flow.label" hidden>
+        <a data-step="cube" href="#cube&amp;scan"><b>1</b><span data-i18n="flow.scan">Scan</span></a>
+        <a data-step="solve" href="#solve"><b>2</b><span data-i18n="flow.solve">Solve</span></a>
+        <a data-step="timer" href="#timer"><b>3</b><span data-i18n="flow.record">Record</span></a>
+      </nav>
 
       <!-- One page, five views: #cube, #solve, #learn, #algs, #timer. Each view's code loads the first time it is opened (app.ts). -->
       <div id="page-cube" class="page" hidden>
@@ -155,9 +165,15 @@
               <div id="timer-clock" class="clock">0.00</div>
               <div id="timer-hint" class="pad-hint" data-i18n="timer.hintInspect">Hold space or touch here and release to start inspection</div>
             </div>
+            <div class="rec-row dimmable">
+              <label class="check"><input id="timer-opt-record" type="checkbox" /> <span data-i18n="timer.record">Record a video of the solve</span></label>
+              <span id="timer-rec-status" class="hint" aria-live="polite"></span>
+            </div>
+            <video id="timer-cam" class="cam hidden" playsinline muted></video>
             <div id="timer-last" class="last dimmable hidden">
               <span id="timer-last-time" class="last-time"></span>
               <div class="row gap wrap">
+                <button id="timer-btn-replay-last" class="ghost small hidden" data-i18n="timer.replay">▶ Replay</button>
                 <button class="ghost small" data-pen="none" data-i18n="timer.ok">OK</button>
                 <button class="ghost small" data-pen="+2">+2</button>
                 <button class="ghost small" data-pen="DNF">DNF</button>
@@ -204,6 +220,21 @@
           </section>
         </main>
         <div id="timer-tooltip" class="tooltip hidden" role="tooltip"></div>
+        <dialog id="timer-replay" class="replay-dialog">
+          <div class="algs-dialog-head">
+            <h2 id="timer-replay-title"></h2>
+            <button id="timer-replay-close" class="ghost small" data-i18n="common.close">Close</button>
+          </div>
+          <video id="timer-replay-video" controls playsinline></video>
+          <div class="row gap wrap" style="margin-top: 10px">
+            <label class="check"><span data-i18n="timer.speed">Speed</span>
+              <select id="timer-replay-speed" aria-label="Speed" data-i18n-aria-label="timer.speed">
+                <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+              </select>
+            </label>
+            <a id="timer-replay-download" class="button-like small" data-i18n="timer.download">Download</a>
+          </div>
+        </dialog>
       </div>
 
       <div id="page-solve" class="page" hidden>
@@ -267,6 +298,7 @@
           <div class="lp-overview-head">
             <h1 id="solve-summary" data-i18n="common.loadingSolver">Loading solver…</h1>
             <p id="solve-note" class="muted"></p>
+            <a id="solve-btn-record" class="lp-btn lp-btn-accent" href="#timer" data-i18n="solve.recordIt">Record this solve →</a>
           </div>
           <div id="solve-segs" class="lp-segs"></div>
           <div id="solve-groups" class="lp-groups" aria-hidden="true"></div>

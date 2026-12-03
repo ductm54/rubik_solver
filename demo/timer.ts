@@ -5,7 +5,10 @@ import { fromCsTimer, solveKey, toCsTimer } from '../src/timer/cstimer';
 import { TimerMachine, INSPECTION_MS, DNF_AFTER_MS } from '../src/timer/machine';
 import { AVERAGES, type Penalty, type Solve, computeStats, formatSolve, formatTime, rollingAverage } from '../src/timer/stats';
 import { type SolveStore, openStore } from '../src/timer/store';
+import { clipFileName } from '../src/timer/recording';
 import { renderChart } from './chart';
+import { setFlow } from './flow';
+import { SolveRecorder } from './recorder';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(`timer-${id}`) as T;
 /** False while another tab is open: keys and the clock are left alone. */
@@ -22,6 +25,9 @@ const lastTime = $('last-time');
 const lastNote = $<HTMLInputElement>('last-note');
 const optInspection = $<HTMLInputElement>('opt-inspection');
 const ioStatus = $('io-status');
+const camEl = $<HTMLVideoElement>('cam');
+const optRecord = $<HTMLInputElement>('opt-record');
+const recStatus = $('rec-status');
 
 // ------------------------------------------------------------------ state
 
@@ -48,6 +54,89 @@ function savePref(key: string, v: unknown) {
     /* storage unavailable */
   }
 }
+
+// ------------------------------------------------------------------ video of the solve
+
+const recorder = SolveRecorder.supported ? new SolveRecorder(camEl) : null;
+if (!recorder) {
+  optRecord.disabled = true;
+  recStatus.textContent = t('timer.recordUnsupported');
+}
+
+/** Turns the camera on or off to match the checkbox (only while the Timer tab is open). */
+async function syncCamera() {
+  if (!recorder) return;
+  const want = optRecord.checked && active;
+  camEl.classList.toggle('hidden', !want);
+  if (!want) {
+    recorder.closeCamera();
+    if (!optRecord.checked) recStatus.textContent = '';
+    return;
+  }
+  try {
+    await recorder.openCamera();
+    recStatus.textContent = t('timer.recordReady');
+  } catch (err) {
+    optRecord.checked = false;
+    savePref('record', false);
+    camEl.classList.add('hidden');
+    recStatus.textContent = t('timer.recordFailed', { error: (err as Error).message });
+  }
+}
+optRecord.checked = !!recorder && loadPref('record', false);
+optRecord.onchange = () => {
+  savePref('record', optRecord.checked);
+  void syncCamera();
+};
+
+/** The clip runs from the start of inspection to the stop of the clock; a false start or Escape drops it. */
+function syncRecording() {
+  if (!recorder?.cameraOn) return;
+  if (machine.state !== 'idle' && !recorder.recording) recorder.start();
+  else if (machine.state === 'idle' && recorder.recording) recorder.discard();
+}
+
+/** Keeps a finished clip with its solve, then lets the table show the replay button. */
+async function attachVideo(s: Solve, clip: Promise<Blob | null>) {
+  const blob = await clip;
+  if (!blob || !blob.size) return;
+  await store.putVideo(s.id, blob);
+  s.video = { mime: blob.type, bytes: blob.size };
+  await store.put(s);
+  renderAll();
+}
+
+const replay = $<HTMLDialogElement>('replay');
+const replayVideo = $<HTMLVideoElement>('replay-video');
+let replayUrl = '';
+async function openReplay(s: Solve) {
+  const clip = await store.getVideo(s.id);
+  if (!clip) return;
+  closeReplay();
+  replayUrl = URL.createObjectURL(clip);
+  replayVideo.src = replayUrl;
+  replayVideo.playbackRate = Number($<HTMLSelectElement>('replay-speed').value);
+  $('replay-title').textContent = `${formatSolve(s)} · ${new Date(s.date).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' })}`;
+  const dl = $<HTMLAnchorElement>('replay-download');
+  dl.href = replayUrl;
+  dl.download = clipFileName(formatSolve(s), s.date, clip.type);
+  replay.showModal();
+  void replayVideo.play().catch(() => {});
+}
+function closeReplay() {
+  replayVideo.pause();
+  replayVideo.removeAttribute('src');
+  replayVideo.load();
+  if (replayUrl) URL.revokeObjectURL(replayUrl);
+  replayUrl = '';
+}
+$('replay-close').onclick = () => replay.close();
+replay.addEventListener('close', closeReplay);
+$<HTMLSelectElement>('replay-speed').onchange = (e) => (replayVideo.playbackRate = Number((e.target as HTMLSelectElement).value));
+$('btn-replay-last').onclick = () => {
+  const s = solves[solves.length - 1];
+  if (s?.video) void openReplay(s);
+};
 
 // ------------------------------------------------------------------ scrambles
 
@@ -124,6 +213,7 @@ function frame() {
   raf = requestAnimationFrame(frame);
   const t = performance.now();
   machine.tick(t);
+  syncRecording();
   renderClock(t);
 }
 
@@ -163,10 +253,12 @@ async function onResult(time: number, penalty: Penalty) {
     date: Date.now(),
     source,
   };
+  const clip = recorder?.recording ? recorder.stop() : null; // the clock stopped now: so does the clip
   solves.push(s);
   await store.put(s);
   renderAll();
   newScramble();
+  if (clip) await attachVideo(s, clip);
 }
 
 function press(t: number) {
@@ -175,10 +267,12 @@ function press(t: number) {
   inspectingHold = machine.state === 'inspecting';
   const r = machine.press(t);
   if (r) void onResult(r.time, r.penalty);
+  else syncRecording();
 }
 function release(t: number) {
   const before = machine.state;
   machine.release(t);
+  syncRecording();
   // inspection DNF (held past 17 s) ends the attempt immediately
   if (before === 'ready' && machine.state === 'stopped' && machine.lastResult?.penalty === 'DNF') {
     void onResult(0, 'DNF');
@@ -248,6 +342,7 @@ function renderLast() {
   if (!s) return;
   lastTime.textContent = t('timer.last', { time: formatSolve(s) });
   lastNote.value = s.note ?? '';
+  $('btn-replay-last').classList.toggle('hidden', !s.video);
   for (const b of lastEl.querySelectorAll<HTMLButtonElement>('[data-pen]')) b.classList.toggle('active', b.dataset.pen === s.penalty);
 }
 
@@ -322,6 +417,15 @@ function renderTable() {
     del.textContent = '✕';
     del.setAttribute('aria-label', t('timer.deleteSolve', { i: i + 1 }));
     del.onclick = () => void deleteSolve(s);
+    if (s.video) {
+      const play = document.createElement('button');
+      play.className = 'ghost small';
+      play.textContent = '▶';
+      play.title = t('timer.replayTitle', { i: i + 1 });
+      play.setAttribute('aria-label', play.title);
+      play.onclick = () => void openReplay(s);
+      act.append(play);
+    }
     act.append(sel, del);
     tr.append(act);
     rows.push(tr);
@@ -418,6 +522,7 @@ new ResizeObserver(() => renderChart($('chart'), $('legend'), $('tooltip'), solv
   renderAll();
   cancelAnimationFrame(raf);
   if (active) frame();
+  void syncCamera();
 })();
 
 /** A scramble handed over from another tab: #timer&scramble=<alg>&source=scan|manual */
@@ -434,6 +539,7 @@ function takeHanded() {
   }
   pendingShow = -1; // a random scramble still on its way is kept for later, not shown over this one
   setScramble(alg, params.get('source') === 'scan' ? 'scan' : 'manual');
+  setFlow(alg, source === 'scan' ? 'scan' : 'manual');
 }
 
 /** The Timer tab was opened again. */
@@ -442,6 +548,7 @@ export function show() {
   takeHanded();
   cancelAnimationFrame(raf);
   frame();
+  void syncCamera();
 }
 
 /** Another tab was opened: drop a solve in progress and stop the clock loop. */
@@ -450,6 +557,8 @@ export function hide() {
   machine.cancel();
   cancelAnimationFrame(raf);
   document.body.classList.remove('focus');
+  recorder?.closeCamera(); // never keep the camera on behind another tab
+  camEl.classList.add('hidden');
 }
 
 Object.assign(window, { timer: { machine, get solves() { return solves; } } });

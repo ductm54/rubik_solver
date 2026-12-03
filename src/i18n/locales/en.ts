@@ -1169,6 +1169,20 @@ const en = {
   'learn.fast.habits.title': 'One more habit',
   'learn.fast.habits.neutral': 'Start the cross on any colour',
   'learn.fast.habits.neutral.text': 'Before you start, look around the cube and make the cross on whichever colour already has the most pieces in place, not always white. The rest of the method works the same with any colour on the bottom.',
+  'common.close': 'Close',
+  'flow.label': 'Scan, solve, record',
+  'flow.scan': 'Scan',
+  'flow.solve': 'Solve',
+  'flow.record': 'Record',
+  'solve.recordIt': 'Record this solve →',
+  'timer.record': 'Record a video of the solve',
+  'timer.recordUnsupported': 'This browser cannot record video.',
+  'timer.recordReady': 'Camera on: the clip runs from the start of inspection to the stop. It stays in this browser.',
+  'timer.recordFailed': 'Camera unavailable: {error}',
+  'timer.replay': '▶ Replay',
+  'timer.replayTitle': 'Replay solve {i}',
+  'timer.speed': 'Speed',
+  'timer.download': 'Download',
 };
 
 export type Messages = Record<keyof typeof en, string>;

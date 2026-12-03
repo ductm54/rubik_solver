@@ -5,6 +5,7 @@ import { type CubeState, applyMoves, formatAlg, parseAlg, randomMoves, solvedSta
 import { validate } from '../src/core/validate';
 import { METHODS, getMethod } from '../src/solve/methods';
 import type { SettingValues, SolvePlan, SolveStep } from '../src/solve/types';
+import { flowLink, setFlow } from './flow';
 import { createNet, decodeCube, encodeCube, renderNetView } from './net';
 import { renderOptions, renderSettings, savedMethod, settingChips, valuesFor } from './settings';
 
@@ -247,6 +248,8 @@ worker.onmessage = (e) => {
     plan = d.plan as SolvePlan;
     planScramble = d.scramble as string;
     if (!scramble) scrambleIn.value = planScramble; // painted or scanned cube: show a scramble that makes it
+    setFlow(planScramble); // the Record step opens on this cube
+    $<HTMLAnchorElement>('btn-record').href = flowLink('timer');
     renderPlan();
   }
 };

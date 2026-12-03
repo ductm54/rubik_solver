@@ -11,6 +11,7 @@
 import './i18n';
 import { t } from '../src/i18n';
 import { type Route, routeOf } from './route';
+import { showFlow } from './flow';
 import { initTour } from './tour';
 
 /** What a view exports: `show` runs each time its tab is opened again, `hide` when it is left. */
@@ -43,6 +44,7 @@ async function go() {
       else a.removeAttribute('aria-current');
     }
     document.title = t(`${next}.docTitle`);
+    showFlow(next);
     window.scrollTo(0, 0);
   }
   // The first time, the view reads the hash itself as it starts up.
@@ -54,3 +56,8 @@ async function go() {
 window.addEventListener('hashchange', () => void go());
 void go();
 initTour();
+
+// Offline: after the first visit the browser keeps the whole app (see build/pwa.ts).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}

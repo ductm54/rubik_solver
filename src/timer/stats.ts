@@ -14,6 +14,8 @@ export interface Solve {
   note?: string;
   /** Where the scramble came from. */
   source?: 'random' | 'scan' | 'manual' | 'import';
+  /** A video of the solve is saved in this browser (see `SolveStore.getVideo`). */
+  video?: { mime: string; bytes: number };
 }
 
 /** Time that counts, in ms; DNF is +Infinity. */

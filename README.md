@@ -54,6 +54,15 @@ Done so far:
   R U R' U' at the front-right or L' U' L U at the front-left, whichever is shorter), middle edges (right / left algorithm), yellow cross (F R U R' U' F': dot → L → line),
   yellow edges (R U R' U R U2 R' U), corners in place (U R U' L' U R' U' L) and corner twists
   (R' D' R D at the front-right). Each step says which case it is and how many repeats it takes.
+- **Scan → Solve → Record**: a three-step bar above the Cube, Solve and Timer views. Scan the cube,
+  see how to solve it, then time the solve: each step opens on the same cube (kept for the tab).
+- **Offline**: installable as an app (web manifest + service worker built by `build/pwa.ts`). After
+  the first visit the whole app (scanner, solver, 3D viewer, every language) is kept by the browser
+  and works with no network.
+- **Video of the solve**: tick "Record a video of the solve" in the Timer view. The camera records
+  from the start of inspection to the stop of the clock (a false start or Escape drops the clip) and
+  keeps it with the solve. Replay it from the solve table at 0.25× to 2×, or download it. The
+  video is recorded and kept in the browser (IndexedDB): nothing is uploaded.
 - **Languages**: English, Español, Français, Deutsch, Português, Русский, 中文（简体）, 日本語 and
   Tiếng Việt, picked from the nav (or `?lang=fr`), remembered in the browser, and matched to the browser's
   language on a first visit. Everything is translated: pages, scanner messages, cube errors, timer, and
@@ -97,6 +106,9 @@ any branch, use "Run workflow" on the Scanner workflow in the Actions tab.
 | `src/timer/machine.ts` | Timer state machine: inspection, hold-to-ready, false starts, +2 / DNF from inspection |
 | `src/timer/stats.ts` | Solve records, time formatting, WCA averages (5% trimmed, DNF rules), rolling and best aoN |
 | `src/timer/cstimer.ts` | csTimer export / import (all sessions) |
+| `src/timer/recording.ts`, `demo/recorder.ts` | Solve video: pick a format the browser records (WebM, else MP4); `SolveRecorder` wraps the camera and `MediaRecorder` |
+| `src/flow.ts`, `demo/flow.ts` | The Scan → Solve → Record bar: each step's link carries the cube as its scramble |
+| `build/pwa.ts` | Vite plugin: writes `sw.js` (cache-first service worker listing every built file) |
 | `src/timer/store.ts` | Solve storage: IndexedDB, in-memory fallback; one interface for SQLite later |
 | `src/solve/types.ts`, `methods.ts` | Method interface (settings definitions + `solve`) and the method registry |
 | `src/solve/pieces.ts` | Piece lookup on a 54-sticker array, relative to the current centers |
